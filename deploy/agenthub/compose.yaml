@@ -1,0 +1,19 @@
+services:
+  agenthub:
+    image: agenthub-archive:1.5.0
+    container_name: agenthub
+    restart: unless-stopped
+    user: "${AGENTHUB_UID:-1000}:${AGENTHUB_GID:-1000}"
+    ports:
+      # Default binds localhost only (put behind HTTPS reverse proxy), or set AGENTHUB_BIND_IP to your LAN/Tailscale IP
+      - "${AGENTHUB_BIND_IP:-127.0.0.1}:8787:8787"
+    volumes:
+      - ./data:/data
+    mem_limit: 512m
+    cpu_shares: 256
+    env_file:
+      - ./.env
+    environment:
+      AGENTHUB_BIND: "0.0.0.0"
+      AGENTHUB_PORT: "8787"
+      AGENTHUB_DATA_DIR: "/data"

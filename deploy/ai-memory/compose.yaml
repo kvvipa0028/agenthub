@@ -1,0 +1,22 @@
+services:
+  ai-memory:
+    # Pinned ai-memory v3.8.6 digest; update only after backup & regression testing
+    image: akitaonrails/ai-memory:3.8.6
+    container_name: ai-memory
+    restart: unless-stopped
+    user: "${AI_MEMORY_UID:-1000}:${AI_MEMORY_GID:-1000}"
+    # Disable built-in web UI; expose API + MCP only
+    command: ["serve", "--transport", "http", "--bind", "0.0.0.0:49374", "--enable-api"]
+    ports:
+      - "${AI_MEMORY_BIND_IP:-127.0.0.1}:49374:49374"
+    volumes:
+      - ./data:/data
+    mem_limit: 512m
+    cpu_shares: 256
+    env_file:
+      - ./.env
+    environment:
+      AI_MEMORY_EMBEDDING_PROVIDER: "none"
+      AI_MEMORY_HANDOFF__CLAIM_ON_SESSION_START: "false"
+      AI_MEMORY_AUTH__NEW_PROJECTS_RESTRICTED: "true"
+      AI_MEMORY_AUTH__SECURE_COOKIE: "true"

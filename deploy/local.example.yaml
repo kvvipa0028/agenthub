@@ -1,0 +1,14 @@
+# Copy to ~/.config/agenthub/local.yaml (chmod 600) — machine-local, NEVER commit to Git
+server_url: http://127.0.0.1:8787
+ai_memory_url: http://127.0.0.1:49374
+device_name: my-macbook
+key_file: ~/.local/share/agenthub/cli-my-macbook.token
+config_repo: ~/.config/agenthub/config-repo
+
+# Optional: enables one-click ai-memory key issuance from AgentHub Desktop via passwordless SSH
+# nas_ssh_host: user@your-nas-ip
+# nas_ssh_port: 22
+
+# Cloud-drive-agnostic portable roots (swap cloud vendor by changing only this path)
+docs_roots:
+  main: ~/CloudDrive

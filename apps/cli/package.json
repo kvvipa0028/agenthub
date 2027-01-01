@@ -1,0 +1,22 @@
+{
+  "name": "@agenthub/cli",
+  "version": "1.5.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "agenthub": "./src/main.ts"
+  },
+  "exports": {
+    ".": "./src/mcp.ts",
+    "./config": "./src/config.ts",
+    "./resolver": "./src/resolver.ts",
+    "./git": "./src/git.ts",
+    "./client": "./src/client.ts",
+    "./doctor": "./src/doctor.ts"
+  },
+  "dependencies": {
+    "@agenthub/contracts": "*",
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "zod": "^3.25.67"
+  }
+}

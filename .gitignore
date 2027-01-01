@@ -1,0 +1,9 @@
+node_modules/
+dist/
+apps/desktop/dist/
+apps/desktop/dist-macos/
+apps/desktop/src-tauri/target/
+data/
+.env
+*.token
+.DS_Store

@@ -1,0 +1,14 @@
+{
+  "name": "@agenthub/contracts",
+  "version": "1.5.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./project-id": "./src/project-id.ts",
+    "./yaml": "./src/yaml.ts"
+  },
+  "dependencies": {
+    "zod": "^3.25.67"
+  }
+}
