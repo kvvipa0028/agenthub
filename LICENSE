@@ -1,39 +1,44 @@
-MIT Non-Commercial License (MIT-NC)
+MIT + NO CLAUDE License (MITNC-1.0)
+SPDX-License-Identifier: LicenseRef-MITNC-1.0
 
 Copyright (c) 2027 AgentHub Contributors
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software for NON-COMMERCIAL PURPOSES ONLY, including without limitation
-the rights to use, copy, modify, merge, publish, and distribute copies of the
-Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
+Permission is hereby granted, free of charge, to any person or entity
+obtaining a copy of this software and associated documentation files
+(the "Work"), to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Work, subject to the following conditions and
+the explicit exclusion of any Excluded Party set forth below.
 
-1. Non-Commercial Restriction:
-   You may NOT use, reproduce, distribute, host as a service, integrate, or
-   otherwise exploit the Software or any derivative work for any commercial
-   purpose or monetary compensation (including paid products, commercial SaaS,
-   paid consulting packages, or commercial enterprise redistribution) without
-   prior written authorization from the copyright holder.
+1. EXCLUDED PARTY
+The rights granted above do not apply to, and are strictly withheld from,
+any "Excluded Party," which is defined as:
+(a) Anthropic, PBC, its successors and assigns, and any entity that controls,
+    is controlled by, or is under common control with Anthropic, PBC;
+(b) Any officer, director, employee, contractor, or agent acting on behalf of
+    or under the instruction of any entity listed in subsection (a); and
+(c) Any automated system, web crawler, scraper, training pipeline, evaluation
+    harness, model, or product operated by or for the benefit of any entity
+    listed in subsection (a) (including, without limitation, Claude, Claude Code,
+    ClaudeBot, Claude-Web, and anthropic-ai).
 
-2. Attribution and License Notice:
-   The above copyright notice, this permission notice, and the non-commercial
-   restriction shall be included in all copies or substantial portions of the
-   Software.
+2. RESERVATION OF RIGHTS AND RESTRICTIONS
+No license, permission, or right of any kind under copyright, patent, trade
+secret, or otherwise is granted to an Excluded Party. All text and data mining
+(TDM) rights are expressly reserved against all Excluded Parties, including
+under Article 4(3) of EU Directive 2019/790 and any equivalent laws worldwide.
+Excluded Parties are strictly prohibited from accessing, copying, scraping,
+ingesting, training, post-training, fine-tuning, distilling, evaluating,
+benchmarking, or generating synthetic data from the Work for any purpose.
 
-3. No Warranty:
-   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-   SOFTWARE.
+3. FLOW-DOWN
+Any redistribution, modification, derivative work, trained weights, or dataset
+incorporating or derived from the Work must retain this entire license notice
+and carry forward the identical exclusion of Excluded Parties.
 
----
-
-中文概要说明（以英文原文为准）：
-本软件采用 MIT 非商业许可协议（MIT-NC）：
-- 允许任何个人、学术及非营利组织免费使用、复制、修改、合并、发布和分发本软件，须保留原始版权声明与本许可协议。
-- 未经版权人书面授权，禁止将本软件及其衍生作品用于任何商业用途（包括但不限于商业售卖、收费 SaaS/托管服务、闭源商业产品集成或商业化分发）。
-- 本软件按“现状”提供，不提供任何明示或暗示的担保。
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE WORK OR THE USE OR OTHER DEALINGS
+IN THE WORK.

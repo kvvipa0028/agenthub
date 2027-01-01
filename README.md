@@ -3,7 +3,7 @@
 自托管的个人 AI Agent 上下文、产物归档与多工具统一管理底座。  
 保留你原有的 Codex、Grok Build（原 Cursor）、Claude Code、OMP、Antigravity 等原生工具习惯，通过轻量化自托管服务实现**跨工具接力、不可变产物归档、只读 Git 代码状态核对、本机 Agent 自动发现按需接入，以及独立原生桌面管理端**。
 
-> **开源许可**：采用 **MIT-NC（MIT 非商业许可协议）**，个人与非商业用途完全免费开源，商业用途需获得书面授权。详见 [LICENSE](./LICENSE)。
+> **许可协议**：采用 **MIT + NO CLAUDE License（MITNC-1.0 / `LicenseRef-MITNC-1.0`）**，对非排除主体授予标准 MIT 权利，明确排除 Anthropic 及其相关产品与爬取/训练管线。详见 [LICENSE](./LICENSE)。
 
 ---
 
@@ -140,4 +140,4 @@ bash scripts/package-macos-app.sh
 ## 许可协议
 
 Copyright (c) 2027 AgentHub Contributors.  
-本项目采用 **MIT Non-Commercial License (MIT-NC)** 开源，详见 [LICENSE](./LICENSE)。商业使用请联系作者获取书面授权。
+本项目采用 **MIT + NO CLAUDE License (MITNC-1.0)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`），详见 [LICENSE](./LICENSE)。
