@@ -3,6 +3,7 @@ import type { NavTab, OverviewHealth } from "../lib/types";
 const NAV_ITEMS: { id: NavTab; label: string }[] = [
   { id: "projects", label: "项目" },
   { id: "tools", label: "本机工具" },
+  { id: "teamai", label: "TeamAI 分发" },
   { id: "handoffs", label: "交接" },
   { id: "artifacts", label: "产物" },
   { id: "web_bridge", label: "云端简报" },
@@ -16,11 +17,13 @@ export function Sidebar(props: {
   health: OverviewHealth | null;
   openHandoffCount: number;
   availableToolsCount: number;
+  teamAiNeedsAttention?: boolean;
   deviceName: string;
   onOpenSettings: () => void;
 }) {
   const arch = props.health?.archive;
   const aim = props.health?.ai_memory;
+  const teamai = props.health?.teamai;
 
   return (
     <aside className="sidebar">
@@ -47,6 +50,11 @@ export function Sidebar(props: {
             {item.id === "tools" && props.availableToolsCount > 0 && (
               <span className="nav-count">{props.availableToolsCount}</span>
             )}
+            {item.id === "teamai" && props.teamAiNeedsAttention && (
+              <span className="nav-count" style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>
+                !
+              </span>
+            )}
           </button>
         ))}
       </nav>
@@ -65,6 +73,19 @@ export function Sidebar(props: {
             归档服务
           </span>
           <span className="mono">{arch?.ok ? `${arch.latency_ms}ms` : "离线"}</span>
+        </div>
+        <div className="service-line">
+          <span className="service-name">
+            <span
+              className={`dot ${
+                teamai?.initialized ? (teamai.guardrails_ok ? "ok" : "warn") : "warn"
+              }`}
+            />
+            TeamAI
+          </span>
+          <span className="mono">
+            {!teamai?.installed ? "未装" : !teamai.initialized ? "未初始化" : teamai.guardrails_ok ? "已加固" : "待加固"}
+          </span>
         </div>
         <button type="button" className="btn btn-sm" onClick={props.onOpenSettings}>
           凭据与设置

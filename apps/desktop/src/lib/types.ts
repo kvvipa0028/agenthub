@@ -1,4 +1,4 @@
-export type NavTab = "projects" | "tools" | "handoffs" | "artifacts" | "web_bridge" | "diagnostics" | "keys";
+export type NavTab = "projects" | "tools" | "teamai" | "handoffs" | "artifacts" | "web_bridge" | "diagnostics" | "keys";
 
 export interface DetectedAgent {
   id: string;
@@ -17,6 +17,10 @@ export interface DetectedAgent {
     ai_memory_hooks: boolean;
     agenthub_mcp: boolean;
     protocol_rev: string | null;
+    protocol_source?: "teamai" | "manual" | null;
+    teamai_supported?: boolean;
+    teamai_enabled?: boolean;
+    teamai_agent_id?: string | null;
     agenthub_token_exists: boolean;
     ai_memory_token_exists: boolean;
   };
@@ -92,6 +96,95 @@ export interface OverviewHealth {
     projects_count?: number | null;
     error?: string | null;
   };
+  teamai?: {
+    installed: boolean;
+    initialized: boolean;
+    guardrails_ok: boolean;
+  };
+}
+
+export interface TeamAiGuardrailCheck {
+  id: string;
+  title: string;
+  expected: string;
+  actual: string;
+  ok: boolean;
+  severity: "ok" | "warn" | "fail";
+}
+
+export interface TeamAiStatusReport {
+  checked_at: string;
+  installed: boolean;
+  binary_path: string | null;
+  version: string | null;
+  initialized: boolean;
+  teamai_home: string;
+  config_path: string;
+  scope: string | null;
+  repo: {
+    remote: string | null;
+    local_path: string | null;
+    exists: boolean;
+    branch: string | null;
+    head_sha: string | null;
+    dirty_files: string[];
+  };
+  sync: {
+    last_pull: string | null;
+    last_pull_rev: string | null;
+    last_push: string | null;
+  };
+  enabled_agents: string[];
+  disabled_agents: string[];
+  resources: {
+    rules: string[];
+    skills: string[];
+    agents: string[];
+    docs: string[];
+    mcp: string[];
+    hooks: string[];
+    workflows: string[];
+  };
+  protocol_in_repo: {
+    present: boolean;
+    path: string | null;
+    rev: string | null;
+    expected_rev: string;
+    matches_expected: boolean;
+  };
+  guardrails: {
+    compliant: boolean;
+    passed_count: number;
+    total_count: number;
+    checks: TeamAiGuardrailCheck[];
+  };
+  known_agents: {
+    teamai_id: string;
+    agenthub_id: string | null;
+    label: string;
+    enabled: boolean;
+    disabled: boolean;
+  }[];
+}
+
+export interface TeamAiPullResult {
+  ok: boolean;
+  dry_run: boolean;
+  exit_code: number;
+  stdout: string;
+  stderr: string;
+  ai_memory_intact: boolean;
+  warnings: string[];
+}
+
+export interface TeamAiDoctorResult {
+  ok: boolean;
+  exit_code: number;
+  summary: string;
+  checks_total: number;
+  checks_failed: number;
+  raw_json: Record<string, unknown> | null;
+  stdout: string;
 }
 
 export interface ArchiveProject {

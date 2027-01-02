@@ -10,6 +10,9 @@ import type {
   HandoffsResponse,
   OverviewHealth,
   ScanAgentsResult,
+  TeamAiDoctorResult,
+  TeamAiPullResult,
+  TeamAiStatusReport,
   ToolOnboardPreview,
 } from "./types";
 
@@ -224,4 +227,38 @@ export const desktopApi = {
       steps_done: string[];
       agenthub_key_revoked?: boolean;
     }>("disable_local_agent", { toolId, confirm }),
+  getTeamAiStatus: () => invokeCommand<TeamAiStatusReport>("get_teamai_status"),
+  hardenTeamAi: (applyRepo = true) =>
+    invokeCommand<{
+      ok: true;
+      backup_dir: string;
+      modified_files: string[];
+      status: TeamAiStatusReport;
+    }>("harden_teamai", { applyRepo }),
+  syncProtocolToTeamAi: (params?: { runPull?: boolean; dryRun?: boolean }) =>
+    invokeCommand<{
+      ok: true;
+      target_path: string;
+      protocol_rev: string;
+      backup_dir: string;
+      pull_result?: TeamAiPullResult;
+      status: TeamAiStatusReport;
+    }>("sync_protocol_to_teamai", {
+      runPull: params?.runPull ?? false,
+      dryRun: params?.dryRun ?? false,
+    }),
+  pullTeamAi: (params?: { dryRun?: boolean; force?: boolean }) =>
+    invokeCommand<TeamAiPullResult>("pull_teamai", {
+      dryRun: params?.dryRun ?? false,
+      force: params?.force ?? false,
+    }),
+  updateTeamAiAgents: (params: { set?: string[]; add?: string[]; remove?: string[] }) =>
+    invokeCommand<{
+      ok: true;
+      backup_dir: string;
+      enabled_agents: string[];
+      disabled_agents: string[];
+      status: TeamAiStatusReport;
+    }>("update_teamai_agents", params),
+  runTeamAiDoctor: () => invokeCommand<TeamAiDoctorResult>("run_teamai_doctor"),
 };

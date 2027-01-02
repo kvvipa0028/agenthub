@@ -2,6 +2,7 @@
   "name": "@agenthub/server",
   "version": "1.5.0",
   "private": true,
+  "license": "LicenseRef-MITNC-1.0",
   "type": "module",
   "exports": {
     ".": "./src/app.ts",

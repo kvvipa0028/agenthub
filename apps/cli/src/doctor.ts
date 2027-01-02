@@ -7,6 +7,7 @@ import {
 } from "@agenthub/contracts";
 import { ArchiveClient } from "./client.js";
 import type { CliRuntimeConfig } from "./config.js";
+import { inspectTeamAi } from "./teamai.js";
 import { scanLocalAgents } from "./tools-manager.js";
 
 export type DoctorCheckStatus = "ok" | "warn" | "fail";
@@ -33,22 +34,24 @@ export async function runDoctor(
   const checks: DoctorCheck[] = [];
   const home = config.homeDir;
 
-  // 1. Protocol revision check (Codex, Grok Build, and enabled OMP/Antigravity)
+  // 1. Protocol revision check (Codex, Grok Build, and enabled OMP/Antigravity — supports both TeamAI rules dir and manual blocks)
   const expectedRev = readExpectedProtocolRev(config.configRepoDir) ?? AGENTHUB_PROTOCOL_VERSION;
   const codexAgentsPath = path.join(home, ".codex", "AGENTS.md");
   const cursorRulePath = path.join(home, ".cursor", "rules", "agenthub-protocol.mdc");
   const ompAgentsPath = path.join(home, ".omp", "agent", "AGENTS.md");
+  const ompTeamAiRulePath = path.join(home, ".omp", "agent", "rules", "agenthub-protocol.md");
   const agyRulesPath = path.join(home, ".gemini", "config", "GEMINI.md");
+  const agyTeamAiRulePath = path.join(home, ".gemini", "config", "rules", "agenthub-protocol.md");
   const codexRev = extractProtocolRev(codexAgentsPath);
   const cursorRev = extractProtocolRev(cursorRulePath);
-  const ompRev = extractProtocolRev(ompAgentsPath);
-  const agyRev = extractProtocolRev(agyRulesPath);
+  const ompRev = extractProtocolRev(ompTeamAiRulePath) ?? extractProtocolRev(ompAgentsPath);
+  const agyRev = extractProtocolRev(agyTeamAiRulePath) ?? extractProtocolRev(agyRulesPath);
   const checkedTools: Record<string, string | null> = {
     codex: codexRev,
     grok_build: cursorRev,
   };
-  if (fs.existsSync(ompAgentsPath)) checkedTools.omp = ompRev;
-  if (fs.existsSync(agyRulesPath)) checkedTools.antigravity = agyRev;
+  if (fs.existsSync(ompAgentsPath) || fs.existsSync(ompTeamAiRulePath)) checkedTools.omp = ompRev;
+  if (fs.existsSync(agyRulesPath) || fs.existsSync(agyTeamAiRulePath)) checkedTools.antigravity = agyRev;
   const protoOk = Object.values(checkedTools).every((rev) => rev === expectedRev);
   checks.push({
     id: "protocol_version",
@@ -178,6 +181,59 @@ export async function runDoctor(
       testing: testingTools,
     },
   });
+
+  // 4b. TeamAI CLI rule/skill distribution & V1.5 §5.2 safety guardrails
+  const teamai = inspectTeamAi(config);
+  if (!teamai.installed) {
+    checks.push({
+      id: "teamai",
+      title: "TeamAI CLI 规则分发与安全基线",
+      status: "warn",
+      summary: "本机未检测到 TeamAI CLI（规则分发处于手动模式；可选安装 teamai-cli 后纳管）",
+      details: { installed: false },
+    });
+  } else if (!teamai.initialized) {
+    checks.push({
+      id: "teamai",
+      title: "TeamAI CLI 规则分发与安全基线",
+      status: "warn",
+      summary: `已检测到 TeamAI CLI v${teamai.version ?? "unknown"}，但 ~/.teamai 尚未初始化`,
+      details: { installed: true, initialized: false, version: teamai.version },
+    });
+  } else {
+    const failedGuardrails = teamai.guardrails.checks.filter((c) => !c.ok);
+    const hasSevere = failedGuardrails.some((c) => c.severity === "fail");
+    const protoOkInRepo = teamai.protocol_in_repo.matches_expected;
+    const teamaiStatus: DoctorCheckStatus = hasSevere
+      ? "fail"
+      : !teamai.guardrails.compliant || !protoOkInRepo
+        ? "warn"
+        : "ok";
+    const issues: string[] = [];
+    if (!teamai.guardrails.compliant) {
+      issues.push(`安全基线 ${teamai.guardrails.passed_count}/${teamai.guardrails.total_count}（待加固: ${failedGuardrails.map((g) => g.id).join(", ")}）`);
+    }
+    if (!protoOkInRepo) {
+      issues.push(`全局协议尚未同步至 TeamAI 仓库 (期望 ${teamai.protocol_in_repo.expected_rev})`);
+    }
+    checks.push({
+      id: "teamai",
+      title: "TeamAI CLI 规则分发与安全基线",
+      status: teamaiStatus,
+      summary:
+        issues.length === 0
+          ? `TeamAI v${teamai.version ?? "unknown"} 已纳管，安全基线 ${teamai.guardrails.passed_count}/${teamai.guardrails.total_count} 全部合规，已启用分发工具 ${teamai.enabled_agents.length} 个，协议 ${teamai.protocol_in_repo.rev} 已入库`
+          : `TeamAI v${teamai.version ?? "unknown"} (${teamai.repo.remote ?? teamai.repo.local_path ?? "local"})：${issues.join("；")}`,
+      details: {
+        version: teamai.version,
+        repo: teamai.repo.remote,
+        enabled_agents: teamai.enabled_agents,
+        guardrails_passed: teamai.guardrails.passed_count,
+        guardrails_total: teamai.guardrails.total_count,
+        protocol_in_repo: teamai.protocol_in_repo,
+      },
+    });
+  }
 
   // 5 & 6. Remote checks (AgentHub Archive Server + ai-memory project listing)
   if (!options?.skipRemoteProbes) {

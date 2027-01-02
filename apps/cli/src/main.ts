@@ -15,6 +15,14 @@ import {
   previewToolOnboard,
   scanLocalAgents,
 } from "./tools-manager.js";
+import {
+  hardenTeamAi,
+  inspectTeamAi,
+  runTeamAiDoctor,
+  runTeamAiPull,
+  syncProtocolToTeamAi,
+  updateTeamAiAgents,
+} from "./teamai.js";
 
 function parseArgs(argv: string[]): { positional: string[]; flags: Record<string, string | boolean> } {
   const positional: string[] = [];
@@ -288,11 +296,84 @@ async function main(): Promise<void> {
     }
   }
 
+  if (cmd === "teamai") {
+    if (!sub || sub === "status") {
+      const report = inspectTeamAi(config);
+      if (flags.json === true) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(
+          [
+            `TeamAI 状态: installed=${report.installed} (v${report.version ?? "none"}), initialized=${report.initialized}, scope=${report.scope ?? "-"}`,
+            `团队仓库: ${report.repo.remote ?? report.repo.local_path ?? "未配置"} (branch=${report.repo.branch ?? "-"}, head=${report.repo.head_sha ?? "-"})`,
+            `安全基线 (V1.5 §5.2): ${report.guardrails.passed_count}/${report.guardrails.total_count} (${report.guardrails.compliant ? "合规" : "待加固"})`,
+            ...report.guardrails.checks.map(
+              (c) => `  [${c.ok ? "OK" : c.severity.toUpperCase()}] ${c.title}: 期望=${c.expected}，当前=${c.actual}`,
+            ),
+            `全局协议入库: ${report.protocol_in_repo.present ? `${report.protocol_in_repo.rev} (${report.protocol_in_repo.matches_expected ? "最新" : "需更新"})` : "尚未同步"}`,
+            `已启用分发工具 (${report.enabled_agents.length}): ${report.enabled_agents.join(", ") || "(无)"}`,
+          ].join("\n"),
+        );
+      }
+      return;
+    }
+    if (sub === "harden") {
+      const res = hardenTeamAi(config, { applyRepo: flags["no-repo"] !== true });
+      console.log(JSON.stringify(res, null, 2));
+      return;
+    }
+    if (sub === "sync-protocol") {
+      const res = syncProtocolToTeamAi(config, {
+        runPull: flags.pull === true,
+        dryRun: flags["dry-run"] === true,
+      });
+      console.log(JSON.stringify(res, null, 2));
+      if (res.pull_result && !res.pull_result.ok) process.exit(1);
+      return;
+    }
+    if (sub === "pull") {
+      const res = runTeamAiPull(config, {
+        dryRun: flags["dry-run"] === true,
+        force: flags.force === true,
+        teamRef: typeof flags["team-ref"] === "string" ? flags["team-ref"] : undefined,
+      });
+      console.log(JSON.stringify(res, null, 2));
+      if (!res.ok) process.exit(1);
+      return;
+    }
+    if (sub === "agents") {
+      const splitCsv = (v: string | boolean | undefined): string[] | undefined =>
+        typeof v === "string"
+          ? v
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : undefined;
+      const add = splitCsv(flags.add);
+      const remove = splitCsv(flags.remove);
+      const set = splitCsv(flags.set);
+      if (!add && !remove && !set) {
+        console.error("用法: agenthub teamai agents --add a,b | --remove c | --set a,b,c");
+        process.exit(1);
+      }
+      const res = updateTeamAiAgents(config, { add, remove, set });
+      console.log(JSON.stringify(res, null, 2));
+      return;
+    }
+    if (sub === "doctor") {
+      const res = runTeamAiDoctor(config);
+      console.log(JSON.stringify(res, null, 2));
+      if (!res.ok) process.exit(1);
+      return;
+    }
+  }
+
   console.error(
     [
       "AgentHub V1.5 本机程序（S1b + S2）:",
       "  agenthub mcp                                                  启动 3 工具 stdio MCP 服务",
       "  agenthub tools [scan|preview|onboard|disable]                 自动扫描本机 Agent 并按需接入/停用",
+      "  agenthub teamai [status|harden|sync-protocol|pull|agents|doctor] 纳管 TeamAI 规则/Skills 分发与安全基线",
       "  agenthub archive <文件|main:...> --desc <说明> [--category c] 归档本机产物",
       "  agenthub read [search|list|metadata|download] [选项]          检索/查看/下载归档产物",
       "  agenthub code-state [仓库路径] [--markdown] [--no-record]     只读核对 Git 代码状态",

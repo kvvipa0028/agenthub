@@ -8,6 +8,7 @@ import {
   type AgentRegistryEntry,
 } from "@agenthub/contracts";
 import { writeSecretTokenFile, type CliRuntimeConfig } from "./config.js";
+import { AGENTHUB_TO_TEAMAI_ID, inspectTeamAi, updateTeamAiAgents } from "./teamai.js";
 
 export type AgentCapabilityLevel = "A" | "B" | "C" | "D";
 export type DetectedAgentStatus = "enabled" | "partial" | "not_joined" | "manual_only" | "restricted";
@@ -24,6 +25,8 @@ export interface AgentCatalogSpec {
   ai_memory_mcp_client: string | null;
   ai_memory_hook_agent: string | null;
   ai_memory_data_subdir: string;
+  teamai_agent_id?: string | null;
+  teamai_rules_file_rel?: string | null;
   binaries: string[];
   app_bundles: string[];
   config_dirs: string[];
@@ -54,6 +57,10 @@ export interface DetectedAgent {
     ai_memory_hooks: boolean;
     agenthub_mcp: boolean;
     protocol_rev: string | null;
+    protocol_source: "teamai" | "manual" | null;
+    teamai_supported: boolean;
+    teamai_enabled: boolean;
+    teamai_agent_id: string | null;
     agenthub_token_exists: boolean;
     ai_memory_token_exists: boolean;
   };
@@ -98,6 +105,7 @@ export const AGENT_CATALOG: AgentCatalogSpec[] = [
     mcp_format: "toml_codex",
     hooks_file_rel: ".codex/hooks.json",
     protocol_file_rel: ".codex/AGENTS.md",
+    teamai_rules_file_rel: ".codex/AGENTS.md",
     protocol_format: "markdown_block",
     privacy_notice: "确认已在 OpenAI 账号设置中关闭 “Improve the model for everyone”。接入后可读写全部未排除项目。",
   },
@@ -116,6 +124,7 @@ export const AGENT_CATALOG: AgentCatalogSpec[] = [
     mcp_format: "json_mcpServers",
     hooks_file_rel: ".cursor/hooks.json",
     protocol_file_rel: ".cursor/rules/agenthub-protocol.mdc",
+    teamai_rules_file_rel: ".cursor/rules/agenthub-protocol.mdc",
     protocol_format: "cursor_mdc",
     privacy_notice: "确认已在 Grok Build 设置 General 页开启 Privacy Mode。接入后内容会进入所选模型服务商。",
   },
@@ -135,6 +144,7 @@ export const AGENT_CATALOG: AgentCatalogSpec[] = [
     mcp_format: "json_omp",
     hooks_file_rel: ".omp/agent/extensions/ai-memory-omp.ts",
     protocol_file_rel: ".omp/agent/AGENTS.md",
+    teamai_rules_file_rel: ".omp/agent/rules/agenthub-protocol.md",
     protocol_format: "markdown_block",
     privacy_notice: "隐私策略取决于你在 OMP 中配置的各模型服务商，请逐个确认已关闭数据训练开关。",
   },
@@ -153,6 +163,7 @@ export const AGENT_CATALOG: AgentCatalogSpec[] = [
     mcp_format: "json_mcpServers",
     hooks_file_rel: ".gemini/config/hooks.json",
     protocol_file_rel: ".gemini/config/GEMINI.md",
+    teamai_rules_file_rel: ".gemini/config/rules/agenthub-protocol.md",
     protocol_format: "markdown_block",
     privacy_notice: "确认已在 Settings → Account 中关闭 Enable Telemetry。无会话结束事件，立即换工具请说“交接”。",
   },
@@ -172,6 +183,7 @@ export const AGENT_CATALOG: AgentCatalogSpec[] = [
     mcp_format: "claude_cli",
     hooks_file_rel: ".claude/settings.json",
     protocol_file_rel: ".claude/CLAUDE.md",
+    teamai_rules_file_rel: ".claude/rules/agenthub-protocol.md",
     protocol_format: "markdown_block",
     privacy_notice: "接入后内容会发往 Anthropic 模型服务商，请确认个人账号隐私与训练设置；接入后可读写全部未排除项目。",
   },
@@ -209,6 +221,7 @@ export const AGENT_CATALOG: AgentCatalogSpec[] = [
     mcp_format: "json_mcpServers",
     hooks_file_rel: ".pi/agent/extensions/ai-memory-pi.ts",
     protocol_file_rel: ".pi/agent/AGENTS.md",
+    teamai_rules_file_rel: ".pi/agent/rules/agenthub-protocol.md",
     protocol_format: "markdown_block",
     privacy_notice: "隐私取决于 Pi 中配置的模型服务商，接入后可读写全部未排除项目。",
   },
@@ -434,6 +447,8 @@ export function scanLocalAgents(
   const home = config.homeDir;
   const registry = readAgentsRegistry(config.configRepoDir);
   const registryMap = new Map(registry.map((r) => [r.id, r]));
+  const teamaiStatus = inspectTeamAi(config);
+  const teamaiEnabledSet = new Set(teamaiStatus.enabled_agents);
 
   const results: DetectedAgent[] = [];
 
@@ -462,6 +477,10 @@ export function scanLocalAgents(
     const mcpPath = spec.mcp_file_rel ? path.join(home, spec.mcp_file_rel) : null;
     const hooksPath = spec.hooks_file_rel ? path.join(home, spec.hooks_file_rel) : null;
     const protocolPath = spec.protocol_file_rel ? path.join(home, spec.protocol_file_rel) : null;
+    const teamaiRulesPath = spec.teamai_rules_file_rel ? path.join(home, spec.teamai_rules_file_rel) : null;
+    const teamaiAgentId = spec.teamai_agent_id !== undefined ? spec.teamai_agent_id : (AGENTHUB_TO_TEAMAI_ID[spec.id] ?? null);
+    const teamaiSupported = Boolean(teamaiAgentId);
+    const teamaiEnabled = Boolean(teamaiAgentId && teamaiStatus.initialized && teamaiEnabledSet.has(teamaiAgentId));
     const ahTokenPath = path.join(home, ".local", "share", "agenthub", `${spec.id}-${config.deviceName}.token`);
     const aimDataDir = spec.ai_memory_data_subdir
       ? path.join(home, ".local", "share", spec.ai_memory_data_subdir)
@@ -471,7 +490,14 @@ export function scanLocalAgents(
     const hasAiMemoryMcp = mcpPath ? fileHasText(mcpPath, "ai-memory") : false;
     const hasAgentHubMcp = mcpPath ? fileHasText(mcpPath, "agenthub") : false;
     const hasAiMemoryHooks = hooksPath ? fileHasText(hooksPath, "ai-memory") : false;
-    const protocolRev = protocolPath ? extractProtocolRev(protocolPath) : null;
+    const teamaiProtoRev = teamaiRulesPath ? extractProtocolRev(teamaiRulesPath) : null;
+    const manualProtoRev = protocolPath ? extractProtocolRev(protocolPath) : null;
+    const protocolRev = (teamaiEnabled && teamaiProtoRev) ? teamaiProtoRev : (manualProtoRev ?? teamaiProtoRev);
+    const protocolSource: "teamai" | "manual" | null = !protocolRev
+      ? null
+      : teamaiEnabled && teamaiProtoRev && teamaiStatus.protocol_in_repo.present
+        ? "teamai"
+        : "manual";
     const ahTokenExists =
       fs.existsSync(ahTokenPath) ||
       (spec.id === "grok-build" &&
@@ -517,6 +543,10 @@ export function scanLocalAgents(
         ai_memory_hooks: hasAiMemoryHooks,
         agenthub_mcp: hasAgentHubMcp,
         protocol_rev: protocolRev,
+        protocol_source: protocolSource,
+        teamai_supported: teamaiSupported,
+        teamai_enabled: teamaiEnabled,
+        teamai_agent_id: teamaiAgentId,
         agenthub_token_exists: ahTokenExists,
         ai_memory_token_exists: aimTokenExists,
       },
@@ -581,6 +611,11 @@ export function previewToolOnboard(config: CliRuntimeConfig, id: string) {
   }
   if (detected.files.mcp_path) {
     actions.push(`无损合并 AgentHub 3 工具 stdio MCP 至 ${detected.files.mcp_path}（不含明文密钥）`);
+  }
+  const teamaiStatus = inspectTeamAi(config);
+  const teamaiId = AGENTHUB_TO_TEAMAI_ID[spec.id] ?? null;
+  if (teamaiId && teamaiStatus.initialized) {
+    actions.push(`纳入 TeamAI 分发清单（enabledAgents += ${teamaiId}，由 TeamAI 同步共享规则与 Skills）`);
   }
   if (detected.files.protocol_path) {
     actions.push(`无损写入全局工作协议 (${AGENTHUB_PROTOCOL_VERSION}) 至 ${detected.files.protocol_path}`);
@@ -730,7 +765,19 @@ export function onboardTool(
   wireAgentHubMcp(spec, preview.agent.files.mcp_path, ahBin, ahTokenPath, home);
   stepsDone.push(`已无损接入 AgentHub 3 工具 MCP (${preview.agent.files.mcp_path ?? spec.id})`);
 
-  // 6. Install global AgentHub protocol non-destructively
+  // 6. Enable in TeamAI if initialized and supported, and ensure global AgentHub protocol is present
+  const teamaiStatus = inspectTeamAi(config);
+  const teamaiId = AGENTHUB_TO_TEAMAI_ID[spec.id] ?? null;
+  let rulesMode: "teamai" | "manual" = "manual";
+  if (teamaiId && teamaiStatus.initialized) {
+    try {
+      updateTeamAiAgents(config, { add: [teamaiId] });
+      rulesMode = "teamai";
+      stepsDone.push(`已将该工具加入 TeamAI 分发列表 (enabledAgents += ${teamaiId})`);
+    } catch {
+      // Fallback cleanly to manual protocol placement
+    }
+  }
   if (preview.agent.files.protocol_path && spec.protocol_format !== "none") {
     installProtocolBlock(preview.agent.files.protocol_path, spec.protocol_format, config.configRepoDir);
     stepsDone.push(`已写入全局工作协议 (${AGENTHUB_PROTOCOL_VERSION}) 至 ${preview.agent.files.protocol_path}`);
@@ -742,12 +789,12 @@ export function onboardTool(
       id: spec.id,
       level: spec.level,
       adapter: spec.ai_memory_hook_agent ?? spec.ai_memory_mcp_client ?? spec.id,
-      rules: "manual",
+      rules: rulesMode,
       devices: [config.deviceName],
       verified_version: preview.agent.version ?? "",
       status: "enabled",
     });
-    stepsDone.push("已更新配置仓库 agents.yaml (status: enabled)");
+    stepsDone.push(`已更新配置仓库 agents.yaml (status: enabled, rules: ${rulesMode})`);
   }
 
   const after = scanLocalAgents(config, { includeUninstalled: true }).agents.find((a) => a.id === spec.id)!;
@@ -795,6 +842,18 @@ export function disableTool(
   if (detected.files.protocol_path) {
     removeProtocolBlock(detected.files.protocol_path, spec.protocol_format);
     stepsDone.push("已移除受管工作协议区块");
+  }
+
+  // 3b. Remove from TeamAI enabledAgents if TeamAI is managing this tool
+  const teamaiStatus = inspectTeamAi(config);
+  const teamaiId = AGENTHUB_TO_TEAMAI_ID[spec.id] ?? null;
+  if (teamaiId && teamaiStatus.initialized && teamaiStatus.enabled_agents.includes(teamaiId)) {
+    try {
+      updateTeamAiAgents(config, { remove: [teamaiId] });
+      stepsDone.push(`已从 TeamAI 分发列表移除 ${teamaiId}`);
+    } catch {
+      // Non-fatal
+    }
   }
 
   // 4. Update agents.yaml status -> disabled

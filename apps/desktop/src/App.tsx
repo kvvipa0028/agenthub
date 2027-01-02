@@ -8,6 +8,7 @@ import { DiagnosticsView } from "./views/DiagnosticsView";
 import { HandoffsView } from "./views/HandoffsView";
 import { KeysView } from "./views/KeysView";
 import { ProjectsView } from "./views/ProjectsView";
+import { TeamAiView } from "./views/TeamAiView";
 import { ToolsView } from "./views/ToolsView";
 import { WebBridgeView } from "./views/WebBridgeView";
 
@@ -56,6 +57,7 @@ export function App() {
         health={health}
         openHandoffCount={openHandoffs}
         availableToolsCount={availableTools}
+        teamAiNeedsAttention={Boolean(health?.teamai?.initialized && !health.teamai.guardrails_ok)}
         deviceName={config?.device_name ?? "macbook"}
         onOpenSettings={() => setSettingsOpen(true)}
       />
@@ -64,6 +66,7 @@ export function App() {
       {activeTab === "tools" && (
         <ToolsView onAvailableCountChange={setAvailableTools} onNavigate={setActiveTab} />
       )}
+      {activeTab === "teamai" && <TeamAiView onStatusChanged={refreshShell} />}
       {activeTab === "handoffs" && <HandoffsView onOpenCountChange={setOpenHandoffs} />}
       {activeTab === "artifacts" && <ArtifactsView />}
       {activeTab === "web_bridge" && <WebBridgeView />}

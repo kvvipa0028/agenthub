@@ -266,9 +266,15 @@ export function ToolsView(props: {
                           <span className={`badge ${a.wiring.agenthub_mcp ? "badge-ok" : "badge-neutral"}`}>
                             AgentHub MCP
                           </span>
+                          {a.wiring.teamai_supported && (
+                            <span className={`badge ${a.wiring.teamai_enabled ? "badge-ok" : "badge-neutral"}`}>
+                              {a.wiring.teamai_enabled ? "TeamAI 分发" : "TeamAI 未启用"}
+                            </span>
+                          )}
                           {a.files.protocol_path && (
                             <span className={`badge ${a.wiring.protocol_rev ? "badge-ok" : "badge-neutral"}`}>
                               协议 {a.wiring.protocol_rev ?? "未写"}
+                              {a.wiring.protocol_source === "teamai" ? " · TeamAI" : ""}
                             </span>
                           )}
                         </div>

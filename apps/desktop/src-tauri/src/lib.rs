@@ -146,6 +146,8 @@ async fn get_overview_health() -> Result<Value, String> {
         None
     };
 
+    let teamai_summary = quick_teamai_health();
+
     Ok(json!({
         "archive": {
             "url": cfg.server_url,
@@ -162,8 +164,62 @@ async fn get_overview_health() -> Result<Value, String> {
             "latency_ms": (aim_ms * 10.0).round() / 10.0,
             "projects_count": aim_projects_count,
             "error": aim_err,
-        }
+        },
+        "teamai": teamai_summary
     }))
+}
+
+fn quick_teamai_health() -> Value {
+    let home = dirs::home_dir();
+    let installed = [
+        Some(std::path::PathBuf::from("/opt/homebrew/bin/teamai")),
+        Some(std::path::PathBuf::from("/usr/local/bin/teamai")),
+        home.as_ref().map(|h| h.join(".local/bin/teamai")),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|p| p.exists());
+
+    let cfg_path = home.as_ref().map(|h| h.join(".teamai").join("config.yaml"));
+    let cfg_text = cfg_path
+        .as_ref()
+        .and_then(|p| fs::read_to_string(p).ok());
+    let initialized = cfg_text.is_some();
+    let guardrails_ok = cfg_text
+        .as_deref()
+        .map(|t| {
+            t.contains("updatePolicy: skip")
+                && t.contains("usageReportEnabled: false")
+                && t.contains("attended: off")
+                && t.contains("unattended: off")
+        })
+        .unwrap_or(false);
+
+    json!({
+        "installed": installed,
+        "initialized": initialized,
+        "guardrails_ok": guardrails_ok
+    })
+}
+
+fn run_agenthub_cli_json(args: Vec<String>) -> Result<Value, String> {
+    let cli = config::agenthub_cli_path();
+    let base_path = std::env::var("PATH").unwrap_or_default();
+    let enriched_path = format!("/opt/homebrew/bin:/usr/local/bin:{base_path}");
+    let output = Command::new(&cli)
+        .args(&args)
+        .env("PATH", enriched_path)
+        .output()
+        .map_err(|e| format!("无法启动 agenthub CLI ({}): {e}", cli.display()))?;
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if let Ok(parsed) = serde_json::from_str::<Value>(&stdout) {
+        return Ok(parsed);
+    }
+    if !output.status.success() {
+        return Err(if !stderr.is_empty() { stderr } else { stdout });
+    }
+    Err(format!("解析 CLI 输出失败: {stdout}"))
 }
 
 #[tauri::command]
@@ -1061,6 +1117,144 @@ async fn disable_local_agent(tool_id: String, confirm: bool) -> Result<Value, St
     Ok(parsed)
 }
 
+#[tauri::command]
+async fn get_teamai_status() -> Result<Value, String> {
+    let cfg = config::load_local_config();
+    tokio::task::spawn_blocking(move || {
+        run_agenthub_cli_json(vec![
+            "teamai".into(),
+            "status".into(),
+            "--json".into(),
+            "--server-url".into(),
+            cfg.server_url,
+        ])
+    })
+    .await
+    .map_err(|e| format!("查询 TeamAI 状态失败: {e}"))?
+}
+
+#[tauri::command]
+async fn harden_teamai(apply_repo: Option<bool>) -> Result<Value, String> {
+    let cfg = config::load_local_config();
+    let apply = apply_repo.unwrap_or(true);
+    tokio::task::spawn_blocking(move || {
+        let mut args = vec![
+            "teamai".into(),
+            "harden".into(),
+            "--server-url".into(),
+            cfg.server_url,
+        ];
+        if !apply {
+            args.push("--no-repo".into());
+        }
+        run_agenthub_cli_json(args)
+    })
+    .await
+    .map_err(|e| format!("执行 TeamAI 安全基线加固失败: {e}"))?
+}
+
+#[tauri::command]
+async fn sync_protocol_to_teamai(
+    run_pull: Option<bool>,
+    dry_run: Option<bool>,
+) -> Result<Value, String> {
+    let cfg = config::load_local_config();
+    let pull = run_pull.unwrap_or(false);
+    let dry = dry_run.unwrap_or(false);
+    tokio::task::spawn_blocking(move || {
+        let mut args = vec![
+            "teamai".into(),
+            "sync-protocol".into(),
+            "--server-url".into(),
+            cfg.server_url,
+        ];
+        if pull {
+            args.push("--pull".into());
+        }
+        if dry {
+            args.push("--dry-run".into());
+        }
+        run_agenthub_cli_json(args)
+    })
+    .await
+    .map_err(|e| format!("同步全局工作协议至 TeamAI 失败: {e}"))?
+}
+
+#[tauri::command]
+async fn pull_teamai(dry_run: Option<bool>, force: Option<bool>) -> Result<Value, String> {
+    let cfg = config::load_local_config();
+    let dry = dry_run.unwrap_or(false);
+    let frc = force.unwrap_or(false);
+    tokio::task::spawn_blocking(move || {
+        let mut args = vec![
+            "teamai".into(),
+            "pull".into(),
+            "--server-url".into(),
+            cfg.server_url,
+        ];
+        if dry {
+            args.push("--dry-run".into());
+        }
+        if frc {
+            args.push("--force".into());
+        }
+        run_agenthub_cli_json(args)
+    })
+    .await
+    .map_err(|e| format!("执行 TeamAI pull 失败: {e}"))?
+}
+
+#[tauri::command]
+async fn update_teamai_agents(
+    set: Option<Vec<String>>,
+    add: Option<Vec<String>>,
+    remove: Option<Vec<String>>,
+) -> Result<Value, String> {
+    let cfg = config::load_local_config();
+    tokio::task::spawn_blocking(move || {
+        let mut args = vec![
+            "teamai".into(),
+            "agents".into(),
+            "--server-url".into(),
+            cfg.server_url,
+        ];
+        if let Some(items) = set {
+            args.push("--set".into());
+            args.push(items.join(","));
+        }
+        if let Some(items) = add {
+            if !items.is_empty() {
+                args.push("--add".into());
+                args.push(items.join(","));
+            }
+        }
+        if let Some(items) = remove {
+            if !items.is_empty() {
+                args.push("--remove".into());
+                args.push(items.join(","));
+            }
+        }
+        run_agenthub_cli_json(args)
+    })
+    .await
+    .map_err(|e| format!("更新 TeamAI 分发工具列表失败: {e}"))?
+}
+
+#[tauri::command]
+async fn run_teamai_doctor() -> Result<Value, String> {
+    let cfg = config::load_local_config();
+    tokio::task::spawn_blocking(move || {
+        run_agenthub_cli_json(vec![
+            "teamai".into(),
+            "doctor".into(),
+            "--server-url".into(),
+            cfg.server_url,
+        ])
+    })
+    .await
+    .map_err(|e| format!("运行 teamai doctor 失败: {e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1097,6 +1291,12 @@ pub fn run() {
             preview_tool_onboard,
             onboard_local_agent,
             disable_local_agent,
+            get_teamai_status,
+            harden_teamai,
+            sync_protocol_to_teamai,
+            pull_teamai,
+            update_teamai_agents,
+            run_teamai_doctor,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AgentHub Desktop");
